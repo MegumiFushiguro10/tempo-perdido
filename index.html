@@ -4,94 +4,221 @@
     <meta charset="UTF-8">
     <title>Meu Chatbot na Nuvem - A Arena</title>
     <style>
-        body { font-family: Arial, sans-serif; background-color: #f4f4f9; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .chat-container { background: white; width: 400px; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        body { font-family: Arial, sans-serif; background-color: #2c3e50; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .chat-container { background: white; width: 400px; padding: 20px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); position: relative; }
         .historico { height: 300px; overflow-y: auto; background: #eef2f3; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
         .mensagem { margin-bottom: 10px; padding: 8px; border-radius: 5px; }
         .user { background: #007bff; color: white; text-align: right; }
         .bot { background: #ddd; color: black; text-align: left; }
-        input { width: 72%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        
+        input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        .input-chat { width: 72%; }
         
         /* Botões */
-        button { width: 22%; padding: 10px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; }
-        .btn-ranking { width: 100%; margin-top: 15px; background: #ffc107; color: #333; font-weight: bold; font-size: 16px; }
+        button { padding: 10px; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-enviar { width: 25%; background: #28a745; }
+        .btn-enviar:hover { background: #218838; }
+        .btn-ranking { width: 100%; margin-top: 15px; background: #ffc107; color: #333; font-size: 16px; }
         .btn-ranking:hover { background: #e0a800; }
+        .btn-sair { background: #dc3545; font-size: 12px; position: absolute; top: 15px; right: 15px; }
         
-        /* Modal do Hall da Fama */
-        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; }
-        .modal-content { background: white; width: 350px; padding: 20px; border-radius: 10px; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
-        .modal h2 { margin-top: 0; color: #333; }
+        /* Modais */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; width: 350px; padding: 25px; border-radius: 10px; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+        .modal-content h2 { margin-top: 0; color: #333; }
+        .modal-content input { width: 100%; margin-bottom: 10px; }
         .fechar-modal { background: #dc3545; width: 100%; margin-top: 15px; }
-        .fechar-modal:hover { background: #c82333; }
+        
+        /* Form de Auth */
+        .btn-auth { width: 100%; background: #007bff; margin-top: 5px; }
+        .btn-auth:hover { background: #0056b3; }
+        .link-auth { color: #007bff; text-decoration: underline; cursor: pointer; font-size: 14px; margin-top: 15px; display: block; }
         
         /* Lista do Ranking */
         .ranking-list { list-style: none; padding: 0; margin: 0; text-align: left; }
         .ranking-list li { padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
-        .ranking-list li:nth-child(1) { font-weight: bold; font-size: 1.2em; color: #d4af37; background: #fffdf5; } /* Ouro */
-        .ranking-list li:nth-child(2) { font-weight: bold; color: #7f7f7f; background: #fafafa; } /* Prata */
-        .ranking-list li:nth-child(3) { font-weight: bold; color: #a0522d; background: #fdfaf7; } /* Bronze */
+        .ranking-list li:nth-child(1) { font-weight: bold; font-size: 1.2em; color: #d4af37; background: #fffdf5; }
+        .ranking-list li:nth-child(2) { font-weight: bold; color: #7f7f7f; background: #fafafa; }
+        .ranking-list li:nth-child(3) { font-weight: bold; color: #a0522d; background: #fdfaf7; }
         .xp-badge { background: #28a745; color: white; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
     </style>
 </head>
 <body>
-     <div class="chat-container">
+
+    <!-- MODAL DE AUTENTICAÇÃO (Login / Cadastro) -->
+    <div id="modalAuth" class="modal">
+        <!-- BOX LOGIN -->
+        <div class="modal-content" id="boxLogin">
+            <h2>🔑 Acesso à Arena</h2>
+            <input type="email" id="loginEmail" placeholder="Seu E-mail">
+            <input type="password" id="loginSenha" placeholder="Sua Senha">
+            <button class="btn-auth" onclick="fazerLogin()">Entrar</button>
+            <span class="link-auth" onclick="trocarAba('cadastro')">Novo por aqui? Cadastre-se</span>
+        </div>
+
+        <!-- BOX CADASTRO -->
+        <div class="modal-content" id="boxCadastro" style="display: none;">
+            <h2>🛡️ Novo Guerreiro</h2>
+            <input type="text" id="cadNome" placeholder="Nickname (Ex: Satoru)">
+            <input type="email" id="cadEmail" placeholder="E-mail">
+            <input type="password" id="cadSenha" placeholder="Crie uma Senha">
+            <button class="btn-auth" style="background: #28a745;" onclick="fazerCadastro()">Registrar e Entrar</button>
+            <span class="link-auth" onclick="trocarAba('login')">Já tem uma conta? Faça o Login</span>
+        </div>
+    </div>
+
+    <!-- CHAT PRINCIPAL -->
+    <div class="chat-container">
+        <button class="btn-sair" onclick="fazerLogout()">Sair da Conta</button>
         <h2>🤖 Guardião do Cofre</h2>
         
-        <!-- NOVO: Campo de Nickname -->
         <div>
-            <input type="text" id="nickname" placeholder="Seu Nickname (ex: Satoru)" style="margin-bottom: 10px; width: 95%; font-weight: bold; color: #007bff;">
+            <!-- Deixei readonly (somente leitura) pra fixar o nome do cara que logou! -->
+            <input type="text" id="nickname" readonly style="margin-bottom: 10px; width: 100%; font-weight: bold; color: #007bff; background: #eef2f3; border: none;">
         </div>
 
         <div class="historico" id="historico"></div>
         <div>
-            <input type="text" id="pergunta" placeholder="Digite sua resposta...">
-            <button onclick="enviarMensagem()">Enviar</button>
+            <input type="text" id="pergunta" class="input-chat" placeholder="Digite sua mensagem...">
+            <button class="btn-enviar" onclick="enviarMensagem()">Enviar</button>
         </div>
         
         <button class="btn-ranking" onclick="verRanking()">🏆 Ver Ranking</button>
     </div>
 
-    <!-- NOVO: A interface oculta do Ranking (Modal) -->
-    <div id="modalRanking" class="modal">
+    <!-- MODAL DO HALL DA FAMA -->
+    <div id="modalRanking" class="modal" style="background: rgba(0,0,0,0.6);">
         <div class="modal-content">
             <h2>🏆 Hall da Fama</h2>
-            <ul id="listaRanking" class="ranking-list">
-                <!-- Os jogadores serão inseridos aqui pelo JavaScript -->
-            </ul>
+            <ul id="listaRanking" class="ranking-list"></ul>
             <button class="fechar-modal" onclick="fecharRanking()">Fechar Aba</button>
         </div>
     </div>
 
-    
     <script>
-        const URL_BACKEND = "http://localhost:3000/api/chat";
+        const URL_CHAT = "http://localhost:3000/api/chat";
+        const URL_AUTH = "http://localhost:3000/api/auth";
+
+        // ==========================================
+        // 1. VERIFICAÇÃO INICIAL E LOGIN
+        // ==========================================
+        window.onload = () => {
+            const token = localStorage.getItem('token_saas');
+            const nome = localStorage.getItem('nome_usuario');
+
+            if (token && nome) {
+                // Se já tem crachá, esconde o modal de login e preenche o nome
+                document.getElementById('modalAuth').style.display = 'none';
+                document.getElementById('nickname').value = nome;
+            } else {
+                // Se não tem crachá, força a exibir o modal de login
+                document.getElementById('modalAuth').style.display = 'flex';
+            }
+        };
+
+        function trocarAba(aba) {
+            document.getElementById('boxLogin').style.display = aba === 'login' ? 'block' : 'none';
+            document.getElementById('boxCadastro').style.display = aba === 'cadastro' ? 'block' : 'none';
+        }
+
+        async function fazerLogin() {
+            const email = document.getElementById('loginEmail').value.trim();
+            const senha = document.getElementById('loginSenha').value;
+
+            if(!email || !senha) return alert("Preencha todos os campos!");
+
+            try {
+                const resposta = await fetch(`${URL_AUTH}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, senha })
+                });
+
+                const dados = await resposta.json();
+
+                if (dados.sucesso) {
+                    // 🎉 MAGIA ACONTECENDO AQUI: Guardando o Crachá!
+                    localStorage.setItem('token_saas', dados.token);
+                    localStorage.setItem('nome_usuario', dados.usuario.nome);
+                    
+                    document.getElementById('nickname').value = dados.usuario.nome;
+                    document.getElementById('modalAuth').style.display = 'none';
+                } else {
+                    alert("Erro: " + dados.erro);
+                }
+            } catch (erro) {
+                alert("Erro ao conectar com o servidor.");
+            }
+        }
+
+        async function fazerCadastro() {
+            const nome = document.getElementById('cadNome').value.trim();
+            const email = document.getElementById('cadEmail').value.trim();
+            const senha = document.getElementById('cadSenha').value;
+
+            if(!nome || !email || !senha) return alert("Preencha todos os campos!");
+
+            try {
+                const resposta = await fetch(`${URL_AUTH}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nome, email, senha })
+                });
+
+                const dados = await resposta.json();
+
+                if (dados.sucesso) {
+                    alert("Guerreiro registrado! Agora faça seu Login.");
+                    trocarAba('login');
+                    document.getElementById('loginEmail').value = email; // Autopreencher email pra facilitar
+                } else {
+                    alert("Erro: " + dados.erro);
+                }
+            } catch (erro) {
+                alert("Erro ao conectar com o servidor.");
+            }
+        }
+
+        function fazerLogout() {
+            // Rasga o crachá e recarrega a página
+            localStorage.removeItem('token_saas');
+            localStorage.removeItem('nome_usuario');
+            window.location.reload();
+        }
+
+        // ==========================================
+        // 2. FUNÇÕES DO CHAT COM AUTORIZAÇÃO (JWT)
+        // ==========================================
         async function enviarMensagem() {
-            const inputNick = document.getElementById("nickname");
             const inputPergunta = document.getElementById("pergunta");
             const historico = document.getElementById("historico");
             
-            const nick = inputNick.value.trim();
+            const nick = document.getElementById("nickname").value;
             const texto = inputPergunta.value.trim();
+            const token = localStorage.getItem('token_saas');
 
-            // Validação: Obriga a preencher o nickname
-            if(!nick) {
-                alert("Por favor, digite seu Nickname antes de jogar!");
-                inputNick.focus();
-                return;
-            }
             if(!texto) return;
 
-            historico.innerHTML += `<div class="mensagem user"><b>${nick}:</b> ${texto}</div>`;
+            historico.innerHTML += `<div class="mensagem user"><b>Você:</b> ${texto}</div>`;
             inputPergunta.value = "";
             historico.innerHTML += `<div class="mensagem bot" id="loading">Pensando...</div>`;
+            historico.scrollTop = historico.scrollHeight;
 
             try {
-                // NOVO: Enviando o nickname junto com a pergunta no JSON!
-                const resposta = await fetch(URL_BACKEND, {
+                const resposta = await fetch(URL_CHAT, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: { 
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}` // 👈 O CRACHÁ INDO PRO BACK-END AQUI!
+                    },
                     body: JSON.stringify({ pergunta: texto, nickname: nick }) 
                 });
+
+                // Se o servidor devolver 401 (Não Autorizado / Token Vencido)
+                if (resposta.status === 401) {
+                    alert("Sua sessão expirou. Faça login novamente!");
+                    return fazerLogout();
+                }
 
                 const dados = await resposta.json();
 
@@ -104,24 +231,35 @@
             }
         }
 
-        // --- NOVA FUNÇÃO: Busca o Ranking e exibe na tela ---
+        // ==========================================
+        // 3. RANKING COM AUTORIZAÇÃO
+        // ==========================================
         async function verRanking() {
             const modal = document.getElementById("modalRanking");
             const lista = document.getElementById("listaRanking");
+            const token = localStorage.getItem('token_saas');
             
             lista.innerHTML = "<li>Carregando guerreiros... ⏳</li>";
-            modal.style.display = "flex"; // Abre o Modal
+            modal.style.display = "flex";
 
             try {
-                // Faz o Fetch na nova rota criada na Fase 4 (Lembre-se: ela está em /api/chat/ranking)
-                const resposta = await fetch(URL_BACKEND + "/ranking");
+                const resposta = await fetch(URL_CHAT + "/ranking", {
+                    headers: {
+                        "Authorization": `Bearer ${token}` // 👈 O CRACHÁ INDO PRO BACK-END AQUI TAMBÉM!
+                    }
+                });
+
+                if (resposta.status === 401) {
+                    alert("Sua sessão expirou. Faça login novamente!");
+                    return fazerLogout();
+                }
+
                 const dados = await resposta.json();
 
                 if (dados.sucesso && dados.ranking.length > 0) {
-                    lista.innerHTML = ""; // Limpa o "carregando"
-                    
+                    lista.innerHTML = "";
                     dados.ranking.forEach((jogador, index) => {
-                        let medalha = `${index + 1}º - `; // Padrão: 4º -, 5º -, etc
+                        let medalha = `${index + 1}º - `;
                         if (index === 0) medalha = "🥇 ";
                         else if (index === 1) medalha = "🥈 ";
                         else if (index === 2) medalha = "🥉 ";
@@ -138,14 +276,17 @@
                 }
             } catch (erro) {
                 lista.innerHTML = "<li>❌ Falha ao carregar o Hall da Fama.</li>";
-                console.error("Erro na busca:", erro);
             }
         }
 
-        // --- NOVA FUNÇÃO: Fecha o Modal ---
         function fecharRanking() {
             document.getElementById("modalRanking").style.display = "none";
         }
+
+        // Permite enviar mensagem apertando Enter
+        document.getElementById("pergunta").addEventListener("keypress", function(event) {
+            if (event.key === "Enter") enviarMensagem();
+        });
     </script>
 </body>
 </html>
