@@ -5,6 +5,16 @@ const Jogador = require("../models/Jogador");
 const apiKey = process.env.GEMINI_API_KEY;
 const genAI = new GoogleGenerativeAI(apiKey);
 
+// Adicione isso lá no topo, abaixo dos outros requires:
+const cloudinary = require('cloudinary').v2;
+
+// No chatController.js, fica EXATAMENTE assim:
+cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
+});
+
 // ============================================================================
 // 1. REGRAS DO JOGO E DECLARAÇÃO DAS FERRAMENTAS (TOOLS)
 // ============================================================================
@@ -83,6 +93,16 @@ async function buscarClimaTempoReal(cidade) {
     }
 }
 
+// Ação: Buscar Histórico ao dar F5
+async function obterHistorico(req, res) {
+    try {
+        // Busca as últimas 40 mensagens, em ordem cronológica
+        const historico = await Mensagem.find().sort({ dataHora: 1 }).limit(40);
+        return res.status(200).json({ sucesso: true, historico: historico });
+    } catch (erro) {
+        return res.status(500).json({ erro: "Erro ao buscar pergaminhos antigos." });
+    }
+}
 // ============================================================================
 // 3. CONTROLLERS DAS ROTAS
 // ============================================================================
@@ -170,4 +190,78 @@ async function limparHistorico(req, res) {
     }
 }
 
-module.exports = { conversarChat, limparHistorico, obterRanking };
+// ============================================================================
+// NOVA AÇÃO: CHAT COM VISÃO (Imagem + Texto)
+// ============================================================================
+async function conversarComVisao(req, res) {
+    try {
+        // 1. Verifica se a imagem e a pergunta vieram na requisição
+        const { pergunta, nickname } = req.body;
+        
+        if (!req.file) return res.status(400).json({ erro: "Nenhuma imagem foi enviada pelo Front-end!" });
+        if (!pergunta) return res.status(400).json({ erro: "Você precisa enviar uma pergunta junto com a imagem." });
+
+        console.log(`📸 Recebendo imagem de ${nickname}... Fazendo upload pro Cloudinary!`);
+
+        // 2. Faz o Upload do Buffer para o Cloudinary (Usando uma Promise para podermos usar await)
+        const uploadParaCloudinary = (buffer) => {
+            return new Promise((resolve, reject) => {
+                const stream = cloudinary.uploader.upload_stream(
+                    { folder: "arena_chatbot" }, // Vai criar essa pastinha lá no seu Cloudinary
+                    (erro, resultado) => {
+                        if (resultado) resolve(resultado);
+                        else reject(erro);
+                    }
+                );
+                stream.end(buffer); // Joga o Buffer na correnteza (stream)
+            });
+        };
+        
+        const resultadoCloudinary = await uploadParaCloudinary(req.file.buffer);
+        const urlSegura = resultadoCloudinary.secure_url; // O link da imagem salva na nuvem!
+
+        // 3. Prepara a imagem em Base64 e o texto para enviar pro Gemini
+        console.log(`🤖 Analisando imagem com o Gemini...`);
+        const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" }); // Modelo Multimodal
+        
+        const imagemParaGemini = {
+            inlineData: {
+                data: req.file.buffer.toString("base64"), // O formato que a IA da Google entende
+                mimeType: req.file.mimetype // Ex: "image/jpeg"
+            }
+        };
+
+        const result = await model.generateContent([pergunta, imagemParaGemini]);
+        const respostaDaIA = result.response.text();
+
+        // 4. Salva tudo no Banco de Dados (MongoDB)
+        const textoComNome = `[Jogador: ${nickname || 'Anônimo'}] diz (Com Foto): ${pergunta}`;
+        
+        // Salva a mensagem do usuário (com a URL da foto)
+        await Mensagem.create({ 
+            role: "user", 
+            parts: [{ text: textoComNome }],
+            imagemUrl: urlSegura // 👈 Salvando o link!
+        });
+        
+        // Salva a resposta da IA
+        await Mensagem.create({ 
+            role: "model", 
+            parts: [{ text: respostaDaIA }] 
+        });
+
+        // 5. Devolve para o Front-end
+        return res.status(200).json({ 
+            sucesso: true, 
+            resposta: respostaDaIA,
+            urlImagem: urlSegura
+        });
+
+    } catch (erro) {
+        console.error("❌ Erro na Rota da Visão:", erro);
+        return res.status(500).json({ erro: "A visão do Guardião falhou. Tente novamente." });
+    }
+}
+
+// Substitua o module.exports do final por este:
+module.exports = { conversarChat, limparHistorico, obterRanking, conversarComVisao, obterHistorico };
